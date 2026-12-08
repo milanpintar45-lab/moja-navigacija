@@ -67,6 +67,12 @@ a{color:#8cc4ff}
 #zoomBtns{position:absolute;right:14px;top:42%;display:none;flex-direction:column;gap:12px}
 .mapmode #zoomBtns{display:flex}
 #zoomBtns button{width:58px;height:58px;font-size:32px;font-weight:700;padding:0;background:rgba(12,68,124,.92);border-color:#fff;color:#fff}
+#choose{position:fixed;inset:0;background:#000;z-index:6}
+#cmap{position:absolute;inset:0}
+#chTop{position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));background:rgba(12,68,124,.92);border-radius:14px;padding:10px 14px;text-align:center;font-weight:700}
+#chBar{position:absolute;left:10px;right:10px;bottom:max(34px,env(safe-area-inset-bottom));display:grid;gap:8px}
+#chBtns{display:grid;gap:8px}
+#chBtns button{min-height:58px;color:#fff;font-size:20px;font-weight:700}
 </style>
 </head>
 <body>
@@ -101,13 +107,6 @@ a{color:#8cc4ff}
       </div>
       <button id="saveVeh" class="big" style="margin-top:8px">Spremi kamion</button>
     </div>
-    <details id="keyBox">
-      <summary>Ključ za kamionske puteve (upisuje se samo jednom)</summary>
-      <input id="orsKey" placeholder="Zalijepite ključ ovdje">
-      <p class="small">1. Otvorite <a href="https://openrouteservice.org/dev/#/signup" target="_blank" rel="noopener">openrouteservice.org</a> i napravite besplatni račun.<br>
-      2. Nakon prijave otvorite <b>Dashboard → Tokens</b>, upišite bilo koje ime i stisnite <b>Create Token</b>.<br>
-      3. Kopirajte dugi ključ i zalijepite ga gore.</p>
-    </details>
   </div>
 
   <div class="card">
@@ -138,6 +137,16 @@ a{color:#8cc4ff}
   <div id="help" class="card hidden"></div>
 
   <div class="card">
+    <details id="keyBox">
+      <summary>Ključ za više puteva i kamion (upisuje se samo jednom)</summary>
+      <input id="orsKey" placeholder="Zalijepite ključ ovdje">
+      <p class="small">1. Otvorite <a href="https://openrouteservice.org/dev/#/signup" target="_blank" rel="noopener">openrouteservice.org</a> i napravite besplatni račun (samo email, bez kartice).<br>
+      2. Nakon prijave otvorite <b>Dashboard → Tokens</b>, upišite bilo koje ime i stisnite <b>Create Token</b>.<br>
+      3. Kopirajte dugi ključ i zalijepite ga gore. Tada dobivate više puteva u bojama i put za kamion.</p>
+    </details>
+  </div>
+
+  <div class="card">
     <div class="lbl">Glas</div>
     <select id="voice"></select>
     <div class="grid2">
@@ -148,6 +157,12 @@ a{color:#8cc4ff}
   </div>
 
   <p class="small">Karte i putevi: © OpenStreetMap suradnici, OSRM, openrouteservice. Aplikacija je pomoć — uvijek pratite promet i prometne znakove.</p>
+</section>
+
+<section id="choose" class="hidden">
+  <div id="cmap"></div>
+  <div id="chTop">Odaberite put — stisnite boju</div>
+  <div id="chBar"><div id="chBtns"></div><button id="chNo">Odustani</button></div>
 </section>
 
 <section id="nav" class="hidden">
@@ -425,22 +440,27 @@ async function osrmRoute(a,b,mode){
   return build({pts: rt.geometry.coordinates.map(c=>({lat:c[1],lon:c[0]})), steps, dur: rt.duration});
 }
 const ORS = {0:'left',1:'right',2:'sharp left',3:'sharp right',4:'slight left',5:'slight right',7:'round',9:'uturn',10:'arrive',12:'slight left',13:'slight right'};
-async function orsRoute(a,b){
-  const v = S.veh[S.vehSel]; const restr = {};
-  if (v){ if (v.h) restr.height=v.h; if (v.w) restr.weight=v.w; if (v.wi) restr.width=v.wi; if (v.l) restr.length=v.l; }
-  const r = await fetch('https://api.openrouteservice.org/v2/directions/driving-hgv/geojson', {method:'POST',
-    headers:{'Content-Type':'application/json','Authorization':S.key},
-    body: JSON.stringify({coordinates:[[a.lon,a.lat],[b.lon,b.lat]], instructions:true, options:{vehicle_type:'hgv', profile_params:{restrictions:restr}}})});
-  if (r.status===401||r.status===403) throw new Error('Ključ za kamion ne radi ili je današnji broj puteva potrošen.');
-  if (!r.ok){ let t=''; try { const e=await r.json(); t=JSON.stringify(e.error||e); } catch (e) {}
-    throw new Error('Kamionski put nije pronađen.' + (/2004|distance/i.test(t) ? ' Put je vjerojatno predug — podijelite ga na dva dijela.' : '')); }
-  const j = await r.json(), f = j.features[0], steps=[];
-  for (const seg of f.properties.segments) for (const s of seg.steps){
-    const kind = ORS[s.type]; if (!kind) continue; const c = f.geometry.coordinates[s.way_points[0]];
-    steps.push({lat:c[1], lon:c[0], idx:s.way_points[0], kind, exit:s.exit_number||0, name:s.name&&s.name!=='-'?s.name:'', type:(s.type===12||s.type===13)?'fork':'turn'});
-  }
-  return build({pts: f.geometry.coordinates.map(c=>({lat:c[1],lon:c[0]})), steps, dur: f.properties.summary.duration});
+async function orsRoutes(a,b,profile,alts){
+  const body = {coordinates:[[a.lon,a.lat],[b.lon,b.lat]], instructions:true};
+  if (profile==='driving-hgv'){ const v = S.veh[S.vehSel], restr = {};
+    if (v){ if (v.h) restr.height=v.h; if (v.w) restr.weight=v.w; if (v.wi) restr.width=v.wi; if (v.l) restr.length=v.l; }
+    body.options = {vehicle_type:'hgv', profile_params:{restrictions:restr}}; }
+  if (alts) body.alternative_routes = {target_count:3, weight_factor:1.6, share_factor:0.6};
+  const r = await fetch('https://api.openrouteservice.org/v2/directions/' + profile + '/geojson', {method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':S.key}, body: JSON.stringify(body)});
+  if (r.status===401||r.status===403) throw new Error('Ključ ne radi ili je današnji broj puteva potrošen.');
+  if (!r.ok){ if (alts) return orsRoutes(a,b,profile,false);
+    let t=''; try { const e=await r.json(); t=JSON.stringify(e.error||e); } catch (e) {}
+    throw new Error('Put nije pronađen.' + (/2004|distance/i.test(t) ? ' Put je vjerojatno predug — podijelite ga na dva dijela.' : '')); }
+  const j = await r.json();
+  return j.features.map(f => { const steps = [];
+    for (const seg of f.properties.segments) for (const s of seg.steps){
+      const kind = ORS[s.type]; if (!kind) continue; const c = f.geometry.coordinates[s.way_points[0]];
+      steps.push({lat:c[1], lon:c[0], idx:s.way_points[0], kind, exit:s.exit_number||0, name:s.name&&s.name!=='-'?s.name:'', type:(s.type===12||s.type===13)?'fork':'turn'});
+    }
+    return build({pts: f.geometry.coordinates.map(c=>({lat:c[1],lon:c[0]})), steps, dur: f.properties.summary.duration}); });
 }
+async function orsRoute(a,b){ return (await orsRoutes(a,b,'driving-hgv',false))[0]; }
 function getRoute(a,b){ return (S.mode==='hgv' && S.key) ? orsRoute(a,b) : osrmRoute(a,b,S.mode); }
 function locateIn(r,p,i0,i1){
   let best={d:1e9,i:0,t:0};
@@ -587,6 +607,31 @@ function applyView(){
 }
 $('viewBtn').onclick = () => { S.view = S.view==='map' ? 'cam' : 'map'; save(); applyView(); };
 
+const RCOL = ['#1e88e5','#2e9d48','#f08c00','#8e44ad'];
+let cmap = null;
+function chooseRoute(routes){
+  return new Promise(res => {
+    if (!window.maplibregl) return res(0);
+    $('choose').classList.remove('hidden');
+    $('chBtns').innerHTML = routes.map((r,i) => '<button data-k="' + i + '" style="background:' + RCOL[i] + ';border-color:' + RCOL[i] + '">' + fmtDist(r.len) + ' · ' + Math.max(1, Math.round(r.dur/60)) + ' min' + (i===0 ? ' (najbrži)' : '') + '</button>').join('');
+    let x0=180, y0=90, x1=-180, y1=-90;
+    routes.forEach(r => r.pts.forEach(p => { x0=Math.min(x0,p.lon); x1=Math.max(x1,p.lon); y0=Math.min(y0,p.lat); y1=Math.max(y1,p.lat); }));
+    const draw = () => {
+      for (let i=0;i<4;i++){ if (cmap.getLayer('alt'+i)) cmap.removeLayer('alt'+i); if (cmap.getLayer('altc'+i)) cmap.removeLayer('altc'+i); if (cmap.getSource('alt'+i)) cmap.removeSource('alt'+i); }
+      for (let i=routes.length-1;i>=0;i--){
+        cmap.addSource('alt'+i, {type:'geojson', data:{type:'Feature', properties:{}, geometry:{type:'LineString', coordinates: routes[i].pts.map(p=>[p.lon,p.lat])}}});
+        cmap.addLayer({id:'altc'+i, type:'line', source:'alt'+i, layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':'#ffffff','line-width':11}});
+        cmap.addLayer({id:'alt'+i, type:'line', source:'alt'+i, layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':RCOL[i],'line-width':7}});
+      }
+      cmap.fitBounds([[x0,y0],[x1,y1]], {padding:{top:80, bottom:90 + routes.length*66, left:40, right:40}, duration:0});
+    };
+    if (!cmap){ cmap = new maplibregl.Map({container:'cmap', style:'https://tiles.openfreemap.org/styles/liberty', center:[(x0+x1)/2,(y0+y1)/2], zoom:12, attributionControl:{compact:true}}); cmap.once('load', draw); }
+    else { cmap.resize(); if (cmap.isStyleLoaded()) draw(); else cmap.once('load', draw); }
+    $('chBtns').querySelectorAll('button').forEach(b => b.onclick = () => { $('choose').classList.add('hidden'); res(+b.dataset.k); });
+    $('chNo').onclick = () => { $('choose').classList.add('hidden'); res(-1); };
+  });
+}
+
 async function begin(sim){
   $('msg').textContent = '';
   if (S.mode==='hgv' && !sim){
@@ -604,8 +649,17 @@ async function begin(sim){
     from = {lat:45.32713, lon:14.44193}; }
   if (sim && dist(from,to) > 30000) from = {lat:45.32713, lon:14.44193};
   $('msg').textContent = 'Računam put…';
-  try { nav.route = await getRoute(from, to); }
-  catch (e) { $('msg').textContent = (e && e.message) || 'Put nije pronađen.'; return; }
+  let routes;
+  try {
+    if (S.key){ const prof = S.mode==='hgv' ? 'driving-hgv' : S.mode==='foot' ? 'foot-walking' : 'driving-car'; routes = await orsRoutes(from, to, prof, true); }
+    else routes = [await getRoute(from, to)];
+  } catch (e) {
+    if (S.key && S.mode!=='hgv'){ try { routes = [await osrmRoute(from, to, S.mode)]; } catch (e2) {} }
+    if (!routes){ $('msg').textContent = (e && e.message) || 'Put nije pronađen.'; return; }
+  }
+  $('msg').textContent = '';
+  if (routes.length > 1){ const k = await chooseRoute(routes); if (k < 0) return; nav.route = routes[k]; }
+  else nav.route = routes[0];
   if (!dest) dest = to;
   $('msg').textContent = '';
   Object.assign(nav, {disp:null, on:true, sim, idx:0, step:0, prog:0, off:0, arrived:false, simS:0, lastReroute:0, simHead:0});
