@@ -464,6 +464,7 @@ function update(p){
   let L = locateIn(r, p, nav.idx-5, nav.idx+400);
   if (L.d > 60) L = locateIn(r, p, 0, r.pts.length-1);
   nav.idx = L.i; nav.prog = Math.max(nav.sim ? 0 : nav.prog-30, L.along);
+  nav.disp = L.d < (S.mode==='foot' ? 20 : 40) ? pointAt(r, nav.prog) : p;
   const foot = S.mode==='foot';
 
   if (!nav.sim){
@@ -517,6 +518,7 @@ function heading(){
   if (nav.sim) return nav.simHead;
   const sp = (nav.lastP && nav.lastP.speed) || 0;
   if (gpsHeading!=null && (S.mode!=='foot' ? sp > 1.5 : (sp > 1.5 && compass==null))) return gpsHeading;
+  if (S.mode!=='foot') return nav.target;
   if (compass!=null) return compass;
   return gpsHeading ?? 0;
 }
@@ -566,13 +568,13 @@ function initMap(){
 function setRouteOnMap(){ try { const s = map && map.getSource('route'); if (s) s.setData(routeGeo()); } catch (e) {} }
 function followMap(){
   if (!map || S.view!=='map' || !nav.lastP) return;
-  const p = nav.lastP; carMk.setLngLat([p.lon,p.lat]).setRotation(nav.head);
+  const p = nav.lastP, d = nav.disp || p; carMk.setLngLat([d.lon,d.lat]).setRotation(nav.head);
   if (userZooming) return;
   const now = Date.now(); if (now - lastEase < 500) return; lastEase = now;
   const kmh = (p.speed||0)*3.6, foot = S.mode==='foot';
   autoZ = foot ? 18.5 : (kmh>80 ? 15.8 : kmh>45 ? 16.8 : 17.5);
   const z = Math.max(12, Math.min(20, autoZ + zoomOff));
-  map.easeTo({center:[p.lon,p.lat], bearing:nav.head, pitch: foot ? 40 : 45, zoom:z, padding:{top:Math.round(map.getContainer().clientHeight*0.5), bottom:0, left:0, right:0}, duration:600, easing:t=>t});
+  map.easeTo({center:[d.lon,d.lat], bearing:nav.head, pitch: foot ? 40 : 45, zoom:z, padding:{top:Math.round(map.getContainer().clientHeight*0.5), bottom:0, left:0, right:0}, duration:600, easing:t=>t});
 }
 $('zIn').onclick = () => { zoomOff = Math.min(3, zoomOff + 1); lastEase = 0; followMap(); };
 $('zOut').onclick = () => { zoomOff = Math.max(-4, zoomOff - 1); lastEase = 0; followMap(); };
@@ -606,7 +608,7 @@ async function begin(sim){
   catch (e) { $('msg').textContent = (e && e.message) || 'Put nije pronađen.'; return; }
   if (!dest) dest = to;
   $('msg').textContent = '';
-  Object.assign(nav, {on:true, sim, idx:0, step:0, prog:0, off:0, arrived:false, simS:0, lastReroute:0, simHead:0});
+  Object.assign(nav, {disp:null, on:true, sim, idx:0, step:0, prog:0, off:0, arrived:false, simS:0, lastReroute:0, simHead:0});
   $('setup').classList.add('hidden'); $('nav').classList.remove('hidden'); $('demoTag').classList.toggle('hidden', !sim);
   applyView(); keepAwake(); requestAnimationFrame(frame);
   if (sim){
