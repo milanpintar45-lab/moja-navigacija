@@ -325,10 +325,10 @@ async function suggest(){
   const q = $('q').value.trim(), n = ++sugN;
   if (q.length < 3){ $('results').innerHTML = ''; return; }
   const c = pos || {lat:45.327, lon:14.442};
-  const url = `https://photon.komoot.io/api/?limit=6&q=${encodeURIComponent(q)}&lat=${c.lat}&lon=${c.lon}`;
+  const url = `https://photon.komoot.io/api/?limit=15&q=${encodeURIComponent(q)}&lat=${c.lat}&lon=${c.lon}`;
   try {
     const j = await (await fetch(url)).json(); if (n !== sugN) return;
-    const f = j.features || [];
+    const seen = new Set(), f = (j.features || []).filter(x => { const k = placeLabel(x.properties).join('|'); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
     if (!f.length){ $('results').innerHTML = ''; return; }
     $('results').innerHTML = f.map((x,i) => { const [a,b] = placeLabel(x.properties); return `<button data-s="${i}">${esc(a)}<br><small>${esc(b)}</small></button>`; }).join('');
     $('results').querySelectorAll('button').forEach(b => b.onclick = () => {
