@@ -299,7 +299,7 @@ async function startCompass(){
 // ---------- pretraga ----------
 let dest = null;
 async function search(){
-  const q = $('q').value.trim(); if (!q) return;
+  const q = $('q').value.trim(); if (!q) return; sugN++; clearTimeout(sugT);
   $('results').innerHTML = '<p class="small">Tražim…</p>'; startGps();
   let url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=hr&q=${encodeURIComponent(q)}`;
   if (pos) url += `&viewbox=${pos.lon-1},${pos.lat+1},${pos.lon+1},${pos.lat-1}`;
@@ -314,6 +314,31 @@ async function search(){
     });
   } catch (e) { $('results').innerHTML = '<p class="small">Nema interneta ili pretraga ne radi. Probajte ponovno.</p>'; }
 }
+let sugT = null, sugN = 0;
+function placeLabel(pr){
+  const st = pr.street ? pr.street + (pr.housenumber ? ' ' + pr.housenumber : '') : '';
+  const first = [...new Set([pr.name, st].filter(Boolean))].join(', ') || pr.city || '';
+  const second = [pr.city || pr.town || pr.village, pr.county, pr.country].filter(Boolean).filter(x => x !== first).join(', ');
+  return [first, second];
+}
+async function suggest(){
+  const q = $('q').value.trim(), n = ++sugN;
+  if (q.length < 3){ $('results').innerHTML = ''; return; }
+  const c = pos || {lat:45.327, lon:14.442};
+  const url = `https://photon.komoot.io/api/?limit=6&q=${encodeURIComponent(q)}&lat=${c.lat}&lon=${c.lon}`;
+  try {
+    const j = await (await fetch(url)).json(); if (n !== sugN) return;
+    const f = j.features || [];
+    if (!f.length){ $('results').innerHTML = ''; return; }
+    $('results').innerHTML = f.map((x,i) => { const [a,b] = placeLabel(x.properties); return `<button data-s="${i}">${esc(a)}<br><small>${esc(b)}</small></button>`; }).join('');
+    $('results').querySelectorAll('button').forEach(b => b.onclick = () => {
+      const x = f[+b.dataset.s], [a,s2] = placeLabel(x.properties);
+      setDest({name: a + (s2 ? ', ' + s2.split(', ')[0] : ''), lat:x.geometry.coordinates[1], lon:x.geometry.coordinates[0]});
+      $('results').innerHTML = ''; $('q').blur();
+    });
+  } catch (e) {}
+}
+$('q').addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(suggest, 350); });
 function setDest(d){ dest = d; $('dest').classList.remove('hidden'); $('destName').textContent = d.name; $('favName').value=''; $('msg').textContent=''; }
 $('go').onclick = search;
 $('q').addEventListener('keydown', e => { if (e.key==='Enter') search(); });
