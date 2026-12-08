@@ -382,7 +382,8 @@ async function suggest(){
   } catch (e) {}
 }
 $('q').addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(suggest, 350); });
-function setDest(d){ addRecent(d); dest = d; $('dest').classList.remove('hidden'); $('destName').textContent = d.name; $('favName').value=''; $('msg').textContent=''; }
+function setDest(d){ addRecent(d); dest = d; $('dest').classList.remove('hidden'); $('destName').textContent = d.name; $('favName').value=''; $('msg').textContent='';
+  $('dest').scrollIntoView({behavior:'smooth', block:'center'}); try { $('dest').animate([{background:'#1e88e5'},{background:'transparent'}], {duration:1200}); } catch (e) {} }
 $('go').onclick = search;
 $('q').addEventListener('keydown', e => { if (e.key==='Enter') search(); });
 $('saveFav').onclick = () => { if (!dest) return; const n = $('favName').value.trim() || dest.name;
