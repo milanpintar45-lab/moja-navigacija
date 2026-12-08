@@ -124,6 +124,8 @@ a{color:#8cc4ff}
     </div>
     <div class="lbl" style="margin-top:14px">Spremljena mjesta</div>
     <div id="favs" class="favs"></div>
+    <div class="lbl" style="margin-top:14px">Nedavno traženo</div>
+    <div id="recent" class="favs"></div>
   </div>
 
   <button id="start" class="big">Kreni</button>
@@ -168,7 +170,7 @@ a{color:#8cc4ff}
 <script>
 {
 const $ = id => document.getElementById(id);
-const DEF = {mode:'car', favs:[], veh:[], vehSel:0, key:'', voice:'', mute:false, view:'cam'};
+const DEF = {mode:'car', favs:[], veh:[], vehSel:0, key:'', voice:'', mute:false, view:'cam', recent:[]};
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('mojaNav1') || '{}')); } catch (e) { S = Object.assign({}, DEF); }
 function save(){ try { localStorage.setItem('mojaNav1', JSON.stringify(S)); } catch (e) {} }
@@ -248,6 +250,18 @@ function renderFavs(){
   $('favs').innerHTML = S.favs.length ? S.favs.map((f,i)=>`<div class="fav"><button data-f="${i}">${esc(f.name)}</button><button class="x" data-x="${i}" aria-label="Obriši">✕</button></div>`).join('')
     : '<span class="small">Odaberite mjesto i stisnite Spremi — pojavit će se ovdje kao gumb.</span>';
 }
+function renderRecent(){
+  $('recent').innerHTML = S.recent.length ? S.recent.map((f,i)=>`<div class="fav"><button data-r2="${i}">${esc(f.name)}</button><button class="x" data-rx="${i}" aria-label="Obriši">✕</button></div>`).join('')
+    : '<span class="small">Ovdje će se pojaviti adrese koje ste tražili.</span>';
+}
+function addRecent(d){
+  if (!d || !d.name) return;
+  S.recent = [{name:d.name, lat:d.lat, lon:d.lon, note:d.note||''}].concat((S.recent||[]).filter(r => r.name !== d.name)).slice(0, 8);
+  save(); renderRecent();
+}
+$('recent').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rx!=null){ S.recent.splice(+b.dataset.rx,1); save(); renderRecent(); }
+  else if (b.dataset.r2!=null){ setDest(Object.assign({}, S.recent[+b.dataset.r2])); } };
 document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { S.mode=b.dataset.m; save(); renderMode(); });
 $('veh').onchange = () => { S.vehSel = +$('veh').value||0; save(); };
 $('addVeh').onclick = () => $('vehForm').classList.toggle('hidden');
@@ -368,7 +382,7 @@ async function suggest(){
   } catch (e) {}
 }
 $('q').addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(suggest, 350); });
-function setDest(d){ dest = d; $('dest').classList.remove('hidden'); $('destName').textContent = d.name; $('favName').value=''; $('msg').textContent=''; }
+function setDest(d){ addRecent(d); dest = d; $('dest').classList.remove('hidden'); $('destName').textContent = d.name; $('favName').value=''; $('msg').textContent=''; }
 $('go').onclick = search;
 $('q').addEventListener('keydown', e => { if (e.key==='Enter') search(); });
 $('saveFav').onclick = () => { if (!dest) return; const n = $('favName').value.trim() || dest.name;
@@ -604,7 +618,7 @@ let dp = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; $('install').classList.remove('hidden'); });
 $('install').onclick = async () => { if (!dp) return; dp.prompt(); await dp.userChoice; dp = null; $('install').classList.add('hidden'); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-renderMode(); renderFavs(); renderMute(); startGps();
+renderMode(); renderFavs(); renderRecent(); renderMute(); startGps();
 }
 </script>
 </body>
