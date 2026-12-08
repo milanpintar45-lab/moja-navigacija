@@ -321,14 +321,25 @@ function placeLabel(pr){
   const second = [pr.city || pr.town || pr.village, pr.county, pr.country].filter(Boolean).filter(x => x !== first).join(', ');
   return [first, second];
 }
+const fold = t => (t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+async function photon(q, c){
+  const r = await fetch(`https://photon.komoot.io/api/?limit=15&q=${encodeURIComponent(q)}&lat=${c.lat}&lon=${c.lon}`);
+  return (await r.json()).features || [];
+}
 async function suggest(){
   const q = $('q').value.trim(), n = ++sugN;
   if (q.length < 3){ $('results').innerHTML = ''; return; }
   const c = pos || {lat:45.327, lon:14.442};
-  const url = `https://photon.komoot.io/api/?limit=15&q=${encodeURIComponent(q)}&lat=${c.lat}&lon=${c.lon}`;
+  const bare = q.replace(/\s+\d+\s*[a-z]?\s*$/i, '').trim();
+  const word = fold(bare.split(/[\s,]+/)[0]);
   try {
-    const j = await (await fetch(url)).json(); if (n !== sugN) return;
-    const seen = new Set(), f = (j.features || []).filter(x => { const k = placeLabel(x.properties).join('|'); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
+    const lists = await Promise.all([photon(q, c), bare !== q && bare.length >= 3 ? photon(bare, c) : Promise.resolve([])]);
+    if (n !== sugN) return;
+    const score = x => { const p = x.properties, g = x.geometry.coordinates;
+      const hit = fold(p.name).includes(word) || fold(p.street).includes(word);
+      return (hit ? 0 : 100) + (p.countrycode === 'HR' ? 0 : 10) + dist(c, {lat:g[1], lon:g[0]}) / 100000; };
+    const seen = new Set(), f = lists.flat().filter(x => { const k = placeLabel(x.properties).join('|'); if (seen.has(k)) return false; seen.add(k); return true; })
+      .sort((a,b) => score(a) - score(b)).slice(0, 6);
     if (!f.length){ $('results').innerHTML = ''; return; }
     $('results').innerHTML = f.map((x,i) => { const [a,b] = placeLabel(x.properties); return `<button data-s="${i}">${esc(a)}<br><small>${esc(b)}</small></button>`; }).join('');
     $('results').querySelectorAll('button').forEach(b => b.onclick = () => {
