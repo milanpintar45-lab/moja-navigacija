@@ -1,0 +1,505 @@
+test<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1d33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Moja navigacija</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b1d33'/%3E%3Cpath d='M50 12 L80 55 L60 55 L60 88 L40 88 L40 55 L20 55Z' fill='%231e88e5' stroke='white' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b1d33;--card:#13294a;--ink:#f2f6fb;--mut:#a9bcd3;--blue:#1e88e5;--red:#e24b4a;--line:#24406a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.hidden{display:none!important}
+button,select,input{font:inherit;color:inherit}
+button{min-height:48px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:#1a365e;cursor:pointer}
+button:active{transform:scale(.98)}
+input,select{width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0e2240;font-size:17px}
+#setup{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+h1{font-size:28px;margin:6px 0 14px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.lbl{color:var(--mut);font-size:15px;margin:2px 0 8px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.modes button.on{background:var(--blue);border-color:var(--blue)}
+.row{display:flex;gap:8px}.row input{flex:1}
+.list button{display:block;width:100%;text-align:left;margin-top:8px;background:#0e2240}
+.list small{color:var(--mut)}
+.big{width:100%;font-size:20px;min-height:58px;margin-bottom:10px;background:var(--blue);border-color:var(--blue)}
+.sec{background:#1a365e;border-color:var(--line)}
+.favs{display:flex;flex-wrap:wrap;gap:8px}
+.fav{display:flex;align-items:center;background:#0e2240;border:1px solid var(--line);border-radius:12px}
+.fav button{border:0;background:none}.fav .x{color:var(--mut);padding:10px 12px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+#msg{color:#ffb4b4;min-height:1em}
+.small{color:var(--mut);font-size:14px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--mut);min-height:40px;display:flex;align-items:center}
+a{color:#8cc4ff}
+#nav{position:fixed;inset:0;background:#000;overflow:hidden}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#nocam{position:absolute;inset:0;background:linear-gradient(#1c3554,#3b3b3b);display:flex;align-items:center;justify-content:center;color:var(--mut)}
+#banner{position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:12px;align-items:center;background:rgba(12,68,124,.92);border-radius:18px;padding:10px 14px}
+#bIcon{width:64px;height:64px;flex:none}
+#bDist{font-size:30px;font-weight:700;line-height:1.1}
+#bText{font-size:18px;color:#d6e8fb}
+#arrowWrap{position:absolute;left:50%;bottom:18%;width:180px;height:270px;margin-left:-90px;perspective:520px}
+#arrow{width:100%;height:100%;transform-origin:50% 75%;transform:rotateX(55deg) rotateZ(0deg)}
+#turnHint{position:absolute;left:0;right:0;top:42%;text-align:center;font-size:26px;font-weight:700;text-shadow:0 2px 6px #000}
+#bottom{position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.95);color:#222;border-radius:18px;padding:10px 12px}
+#bottom .grow{flex:1}
+#remain{font-size:20px;font-weight:700}#eta{font-size:15px;color:#555}
+#speed{font-size:22px;font-weight:700;text-align:center;min-width:64px}
+#speed small{display:block;font-size:12px;font-weight:400;color:#555}
+#stop{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+#toast{position:absolute;left:50%;top:120px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:8px 14px;border-radius:12px;font-size:16px;white-space:nowrap}
+#toast:empty{display:none}
+#demoTag{position:absolute;right:14px;top:128px;background:#e24b4a;padding:4px 10px;border-radius:10px;font-size:14px}
+</style>
+</head>
+<body>
+
+<section id="setup">
+  <h1>Moja navigacija</h1>
+
+  <div class="card">
+    <div class="lbl">Kako idete?</div>
+    <div class="modes">
+      <button data-m="car">Auto</button>
+      <button data-m="foot">Pješice</button>
+      <button data-m="hgv">Kamion</button>
+    </div>
+  </div>
+
+  <div id="truckBox" class="card hidden">
+    <div class="lbl">Koji kamion vozite danas?</div>
+    <select id="veh"></select>
+    <div class="grid2">
+      <button id="addVeh">Dodaj kamion</button>
+      <button id="delVeh">Obriši odabrani</button>
+    </div>
+    <div id="vehForm" class="hidden">
+      <div class="lbl" style="margin-top:12px">Novi kamion (dovoljna je i samo visina)</div>
+      <input id="vName" placeholder="Registracija ili ime, npr. RI 123-AB">
+      <div class="grid2">
+        <input id="vH" inputmode="decimal" placeholder="Visina (m) npr. 3,8">
+        <input id="vW" inputmode="decimal" placeholder="Težina (t) npr. 12">
+        <input id="vWi" inputmode="decimal" placeholder="Širina (m) npr. 2,55">
+        <input id="vL" inputmode="decimal" placeholder="Duljina (m) npr. 10">
+      </div>
+      <button id="saveVeh" class="big" style="margin-top:8px">Spremi kamion</button>
+    </div>
+    <details id="keyBox">
+      <summary>Ključ za kamionske puteve (upisuje se samo jednom)</summary>
+      <input id="orsKey" placeholder="Zalijepite ključ ovdje">
+      <p class="small">1. Otvorite <a href="https://openrouteservice.org/dev/#/signup" target="_blank" rel="noopener">openrouteservice.org</a> i napravite besplatni račun.<br>
+      2. Nakon prijave otvorite <b>Dashboard → Tokens</b>, upišite bilo koje ime i stisnite <b>Create Token</b>.<br>
+      3. Kopirajte dugi ključ i zalijepite ga gore.</p>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Kamo idete?</div>
+    <div class="row">
+      <input id="q" placeholder="Ulica i grad, npr. Korzo Rijeka" enterkeyhint="search">
+      <button id="go">Traži</button>
+    </div>
+    <div id="results" class="list"></div>
+    <div id="dest" class="hidden" style="margin-top:12px">
+      <div class="lbl">Odabrano:</div>
+      <div id="destName" style="font-weight:600"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="favName" placeholder="Ime za spremanje, npr. Škola">
+        <button id="saveFav">Spremi</button>
+      </div>
+    </div>
+    <div class="lbl" style="margin-top:14px">Spremljena mjesta</div>
+    <div id="favs" class="favs"></div>
+  </div>
+
+  <button id="start" class="big">Kreni</button>
+  <button id="demo" class="big sec">Proba (bez vožnje)</button>
+  <p id="msg"></p>
+
+  <div class="card">
+    <div class="lbl">Glas</div>
+    <select id="voice"></select>
+    <div class="grid2">
+      <button id="testVoice">Poslušaj glas</button>
+      <button id="muteBtn">Glas: uključen</button>
+    </div>
+    <p id="voiceNote" class="small"></p>
+  </div>
+
+  <p class="small">Karte i putevi: © OpenStreetMap suradnici, OSRM, openrouteservice. Aplikacija je pomoć — uvijek pratite promet i prometne znakove.</p>
+</section>
+
+<section id="nav" class="hidden">
+  <video id="cam" autoplay playsinline muted></video>
+  <div id="nocam" class="hidden">Kamera nije dostupna</div>
+  <div id="banner">
+    <div id="bIcon"></div>
+    <div><div id="bDist"></div><div id="bText"></div></div>
+  </div>
+  <div id="demoTag" class="hidden">PROBA</div>
+  <div id="arrowWrap"><svg id="arrow" viewBox="0 0 180 270"><path d="M90 8 L165 108 L118 108 L118 262 L62 262 L62 108 L15 108 Z" fill="rgba(30,136,229,.85)" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg></div>
+  <div id="turnHint"></div>
+  <div id="toast"></div>
+  <div id="bottom">
+    <div class="grow"><div id="remain"></div><div id="eta"></div></div>
+    <div id="speed"></div>
+    <button id="stop">Stop</button>
+  </div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const DEF = {mode:'car', favs:[], veh:[], vehSel:0, key:'', voice:'', mute:false};
+let S;
+try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('mojaNav1') || '{}')); } catch (e) { S = Object.assign({}, DEF); }
+function save(){ try { localStorage.setItem('mojaNav1', JSON.stringify(S)); } catch (e) {} }
+
+// ---------- geometrija ----------
+const R = 6371000, rad = d => d*Math.PI/180, deg = r => r*180/Math.PI;
+function dist(a,b){ const dl=rad(b.lat-a.lat), dn=rad(b.lon-a.lon);
+  const x=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+function brg(a,b){ const y=Math.sin(rad(b.lon-a.lon))*Math.cos(rad(b.lat));
+  const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lon-a.lon));
+  return (deg(Math.atan2(y,x))+360)%360; }
+const norm = a => ((a%360)+540)%360-180;
+function proj(p,a,b){ const k=Math.cos(rad(p.lat))*R*Math.PI/180, m=R*Math.PI/180;
+  const ax=(a.lon-p.lon)*k, ay=(a.lat-p.lat)*m, bx=(b.lon-p.lon)*k, by=(b.lat-p.lat)*m;
+  const dx=bx-ax, dy=by-ay, L=dx*dx+dy*dy; let t=L ? -(ax*dx+ay*dy)/L : 0; t=Math.max(0,Math.min(1,t));
+  return {d:Math.hypot(ax+t*dx, ay+t*dy), t}; }
+
+// ---------- tekstovi ----------
+const TURN = {'left':'skrenite lijevo','right':'skrenite desno','slight left':'držite se lagano lijevo','slight right':'držite se lagano desno',
+  'sharp left':'skrenite oštro lijevo','sharp right':'skrenite oštro desno','straight':'nastavite ravno','uturn':'okrenite se polukružno'};
+const ANG = {'straight':0,'slight right':40,'right':90,'sharp right':135,'uturn':180,'slight left':-40,'left':-90,'sharp left':-135};
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+function stepText(s){
+  const L = s.kind.includes('left');
+  if (s.kind==='arrive') return 'stižete na cilj';
+  if (s.kind==='round') return s.exit ? `na kružnom toku izađite na ${s.exit}. izlaz` : 'uđite u kružni tok';
+  if (s.type==='fork') return s.kind==='straight' ? 'na račvanju nastavite ravno' : `na račvanju držite se ${L?'lijevo':'desno'}`;
+  if (s.type==='off ramp') return `izađite ${L?'lijevo':'desno'}`;
+  if (s.type==='on ramp') return `uđite na cestu ${L?'lijevo':'desno'}`;
+  if (s.type==='merge') return 'uključite se u promet';
+  return TURN[s.kind] || 'nastavite';
+}
+function fmtDist(m){ if (m>=1000) return (m/1000).toFixed(m>=10000?0:1).replace('.',',')+' km';
+  return (m<100 ? Math.round(m/10)*10 : Math.round(m/50)*50)+' m'; }
+function sayDist(m){
+  if (m>=1000){ const k=Math.round(m/100)/10; const t=String(k).replace('.',',');
+    if (k%1) return t+' kilometara'; const n=k%100; const w=(n%10===1&&n!==11)?'kilometar':((n%10>=2&&n%10<=4&&(n<12||n>14))?'kilometra':'kilometara'); return t+' '+w; }
+  return (m<100 ? Math.round(m/10)*10 : Math.round(m/50)*50)+' metara';
+}
+function iconSvg(s){
+  if (!s) return '';
+  if (s.kind==='arrive') return '<svg viewBox="0 0 64 64"><circle cx="32" cy="26" r="14" fill="#fff"/><path d="M32 60 L20 34 L44 34Z" fill="#fff"/><circle cx="32" cy="26" r="6" fill="#0c447c"/></svg>';
+  if (s.kind==='round') return `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="16" fill="none" stroke="#fff" stroke-width="6"/><text x="32" y="40" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">${s.exit||''}</text></svg>`;
+  const a = ANG[s.kind] ?? 0;
+  return `<svg viewBox="0 0 64 64"><g transform="rotate(${a} 32 32)"><path d="M32 4 L52 28 L39 28 L39 60 L25 60 L25 28 L12 28Z" fill="#fff"/></g></svg>`;
+}
+
+// ---------- glas ----------
+let voices = [];
+function loadVoices(){
+  if (!('speechSynthesis' in window)) { $('voiceNote').textContent='Ovaj preglednik nema glas.'; return; }
+  const all = speechSynthesis.getVoices();
+  const hr = all.filter(v => /^hr/i.test(v.lang) || /croat|hrvat/i.test(v.name));
+  voices = hr.length ? hr : all;
+  $('voice').innerHTML = voices.map((v,i)=>`<option value="${i}">${v.name.replace(/[<>&]/g,'')} (${v.lang})</option>`).join('') || '<option>Zadani glas</option>';
+  const i = voices.findIndex(v => v.name===S.voice); if (i>=0) $('voice').value = i;
+  $('voiceNote').textContent = hr.length ? (hr.length>1 ? 'Ima više hrvatskih glasova — odaberite koji vam se sviđa.' : 'Na mobitelu je jedan hrvatski glas.')
+    : 'Hrvatski glas nije pronađen. Na mobitelu: Postavke → Dodatne postavke → Jezici i unos → Pretvaranje teksta u govor → Google → skinite hrvatski.';
+}
+if ('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function speak(t){
+  if (S.mute || !('speechSynthesis' in window) || !t) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang='hr-HR';
+    const v = voices[+$('voice').value]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+}
+
+// ---------- postavke ekrana ----------
+function renderMode(){
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m===S.mode));
+  $('truckBox').classList.toggle('hidden', S.mode!=='hgv');
+  $('veh').innerHTML = S.veh.length ? S.veh.map((v,i)=>`<option value="${i}">${esc(v.n)} — ${[v.h&&v.h+' m',v.w&&v.w+' t'].filter(Boolean).join(', ')||'bez mjera'}</option>`).join('') : '<option value="">Još nema upisanog kamiona</option>';
+  if (S.veh.length) $('veh').value = Math.min(S.vehSel, S.veh.length-1);
+  $('orsKey').value = S.key; if (!S.key) $('keyBox').open = true;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderFavs(){
+  $('favs').innerHTML = S.favs.length ? S.favs.map((f,i)=>`<div class="fav"><button data-f="${i}">${esc(f.name)}</button><button class="x" data-x="${i}" aria-label="Obriši">✕</button></div>`).join('')
+    : '<span class="small">Odaberite mjesto i stisnite Spremi — pojavit će se ovdje kao gumb.</span>';
+}
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { S.mode=b.dataset.m; save(); renderMode(); });
+$('veh').onchange = () => { S.vehSel = +$('veh').value||0; save(); };
+$('addVeh').onclick = () => $('vehForm').classList.toggle('hidden');
+$('delVeh').onclick = () => { if (!S.veh.length) return; S.veh.splice(+$('veh').value,1); S.vehSel=0; save(); renderMode(); };
+const num = id => { const v = parseFloat($(id).value.replace(',','.')); return isFinite(v)&&v>0 ? v : null; };
+$('saveVeh').onclick = () => {
+  const n = $('vName').value.trim(); if (!n) { $('vName').focus(); return; }
+  S.veh.push({n, h:num('vH'), w:num('vW'), wi:num('vWi'), l:num('vL')}); S.vehSel=S.veh.length-1; save();
+  ['vName','vH','vW','vWi','vL'].forEach(i=>$(i).value=''); $('vehForm').classList.add('hidden'); renderMode();
+};
+$('orsKey').oninput = () => { S.key = $('orsKey').value.trim(); save(); };
+$('voice').onchange = () => { const v=voices[+$('voice').value]; S.voice = v ? v.name : ''; save(); };
+$('testVoice').onclick = () => { const m=S.mute; S.mute=false; speak('Za 200 metara skrenite desno.'); S.mute=m; };
+function renderMute(){ $('muteBtn').textContent = S.mute ? 'Glas: isključen' : 'Glas: uključen'; }
+$('muteBtn').onclick = () => { S.mute=!S.mute; save(); renderMute(); };
+
+// ---------- lokacija ----------
+let pos = null, lastPos = null, gpsHeading = null, compass = null, watchId = null;
+function startGps(){
+  if (watchId!==null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(p => {
+    const c = p.coords, np = {lat:c.latitude, lon:c.longitude, acc:c.accuracy, speed:c.speed||0, t:Date.now()};
+    if (c.heading!=null && !isNaN(c.heading) && np.speed>1.5) gpsHeading = c.heading;
+    else if (lastPos && dist(lastPos,np)>8) { gpsHeading = brg(lastPos,np); }
+    if (!lastPos || dist(lastPos,np)>8) lastPos = np;
+    if (!c.speed && pos) { const dt=(np.t-pos.t)/1000; if (dt>0.5) np.speed = dist(pos,np)/dt; }
+    pos = np; if (nav.on && !nav.sim) update(pos);
+  }, e => { $('msg').textContent = 'Lokacija nije dostupna: uključite lokaciju (GPS) i dopustite je pregledniku.'; },
+  {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+}
+function getPos(timeout){
+  return new Promise(res => {
+    if (pos && Date.now()-pos.t < 15000) return res(pos);
+    startGps(); const t0 = Date.now();
+    const iv = setInterval(()=>{ if (pos){clearInterval(iv);res(pos);} else if (Date.now()-t0>timeout){clearInterval(iv);res(null);} }, 300);
+  });
+}
+function onOrient(e){
+  let h = null;
+  if (e.webkitCompassHeading!=null) h = e.webkitCompassHeading;
+  else if (e.absolute && e.alpha!=null) h = 360 - e.alpha;
+  if (h!=null){ const so = (screen.orientation && screen.orientation.angle) || 0; compass = (h + so + 360)%360; }
+}
+async function startCompass(){
+  try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+  if ('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute', onOrient);
+  else addEventListener('deviceorientation', onOrient);
+}
+
+// ---------- pretraga ----------
+let dest = null;
+async function search(){
+  const q = $('q').value.trim(); if (!q) return;
+  $('results').innerHTML = '<p class="small">Tražim…</p>'; startGps();
+  let url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=hr&q=${encodeURIComponent(q)}`;
+  if (pos) url += `&viewbox=${pos.lon-1},${pos.lat+1},${pos.lon+1},${pos.lat-1}`;
+  try {
+    const r = await fetch(url); const j = await r.json();
+    if (!j.length){ $('results').innerHTML = '<p class="small">Ništa nije pronađeno. Probajte drukčije: ulica, broj i grad.</p>'; return; }
+    $('results').innerHTML = j.map((x,i)=>{ const p=x.display_name.split(', ');
+      return `<button data-r="${i}">${esc(p.slice(0,2).join(', '))}<br><small>${esc(p.slice(2,5).join(', '))}</small></button>`; }).join('');
+    $('results').querySelectorAll('button').forEach(b => b.onclick = () => {
+      const x = j[+b.dataset.r]; const p=x.display_name.split(', ');
+      setDest({name:p.slice(0,2).join(', '), lat:+x.lat, lon:+x.lon}); $('results').innerHTML='';
+    });
+  } catch (e) { $('results').innerHTML = '<p class="small">Nema interneta ili pretraga ne radi. Probajte ponovno.</p>'; }
+}
+function setDest(d){ dest = d; $('dest').classList.remove('hidden'); $('destName').textContent = d.name; $('favName').value=''; $('msg').textContent=''; }
+$('go').onclick = search;
+$('q').addEventListener('keydown', e => { if (e.key==='Enter') search(); });
+$('saveFav').onclick = () => { if (!dest) return; const n = $('favName').value.trim() || dest.name;
+  S.favs.push({name:n, lat:dest.lat, lon:dest.lon}); save(); renderFavs(); $('favName').value=''; };
+$('favs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.x!=null){ S.favs.splice(+b.dataset.x,1); save(); renderFavs(); }
+  else if (b.dataset.f!=null){ const f=S.favs[+b.dataset.f]; setDest({name:f.name, lat:f.lat, lon:f.lon}); } };
+
+// ---------- putevi ----------
+function build(r){
+  const cum=[0]; for (let i=1;i<r.pts.length;i++) cum[i]=cum[i-1]+dist(r.pts[i-1],r.pts[i]);
+  r.cum=cum; r.len=cum[cum.length-1];
+  let from=0;
+  for (const s of r.steps){
+    if (s.idx!=null) s.along = cum[s.idx];
+    else { const L = locateIn(r, s, from, r.pts.length-1); s.along = L.along; from = L.i; }
+    s.said = {};
+  }
+  return r;
+}
+async function osrmRoute(a,b,mode){
+  const prof = mode==='foot' ? 'routed-foot' : 'routed-car';
+  const r = await fetch(`https://routing.openstreetmap.de/${prof}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&steps=true`);
+  if (!r.ok) throw new Error('Put nije pronađen.');
+  const j = await r.json(); if (j.code!=='Ok' || !j.routes.length) throw new Error('Put nije pronađen.');
+  const rt = j.routes[0], steps=[];
+  for (const leg of rt.legs) for (const s of leg.steps){
+    const m=s.maneuver, t=m.type, mod=m.modifier||'straight';
+    if (['depart','notification','exit roundabout','exit rotary'].includes(t)) continue;
+    if ((t==='continue'||t==='new name') && mod==='straight') continue;
+    let kind = mod;
+    if (t==='arrive') kind='arrive'; else if (t==='roundabout'||t==='rotary') kind='round';
+    steps.push({lat:m.location[1], lon:m.location[0], kind, exit:m.exit||0, name:s.name||'', type:t});
+  }
+  return build({pts: rt.geometry.coordinates.map(c=>({lat:c[1],lon:c[0]})), steps, dur: rt.duration});
+}
+const ORS = {0:'left',1:'right',2:'sharp left',3:'sharp right',4:'slight left',5:'slight right',7:'round',9:'uturn',10:'arrive',12:'slight left',13:'slight right'};
+async function orsRoute(a,b){
+  const v = S.veh[S.vehSel]; const restr = {};
+  if (v){ if (v.h) restr.height=v.h; if (v.w) restr.weight=v.w; if (v.wi) restr.width=v.wi; if (v.l) restr.length=v.l; }
+  const r = await fetch('https://api.openrouteservice.org/v2/directions/driving-hgv/geojson', {method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':S.key},
+    body: JSON.stringify({coordinates:[[a.lon,a.lat],[b.lon,b.lat]], instructions:true, options:{vehicle_type:'hgv', profile_params:{restrictions:restr}}})});
+  if (r.status===401||r.status===403) throw new Error('Ključ za kamion ne radi ili je današnji broj puteva potrošen.');
+  if (!r.ok){ let t=''; try { const e=await r.json(); t=JSON.stringify(e.error||e); } catch (e) {}
+    throw new Error('Kamionski put nije pronađen.' + (/2004|distance/i.test(t) ? ' Put je vjerojatno predug — podijelite ga na dva dijela.' : '')); }
+  const j = await r.json(), f = j.features[0], steps=[];
+  for (const seg of f.properties.segments) for (const s of seg.steps){
+    const kind = ORS[s.type]; if (!kind) continue; const c = f.geometry.coordinates[s.way_points[0]];
+    steps.push({lat:c[1], lon:c[0], idx:s.way_points[0], kind, exit:s.exit_number||0, name:s.name&&s.name!=='-'?s.name:'', type:(s.type===12||s.type===13)?'fork':'turn'});
+  }
+  return build({pts: f.geometry.coordinates.map(c=>({lat:c[1],lon:c[0]})), steps, dur: f.properties.summary.duration});
+}
+function getRoute(a,b){ return (S.mode==='hgv' && S.key) ? orsRoute(a,b) : osrmRoute(a,b,S.mode); }
+function locateIn(r,p,i0,i1){
+  let best={d:1e9,i:0,t:0};
+  for (let i=Math.max(0,i0); i<Math.min(i1, r.pts.length-1); i++){ const q=proj(p,r.pts[i],r.pts[i+1]); if (q.d<best.d) best={d:q.d,i,t:q.t}; }
+  best.along = r.cum[best.i] + best.t*((r.cum[best.i+1]??r.cum[best.i]) - r.cum[best.i]); return best;
+}
+function pointAt(r,s){
+  s=Math.max(0,Math.min(r.len,s)); let lo=0, hi=r.cum.length-1;
+  while (hi-lo>1){ const m=(lo+hi)>>1; if (r.cum[m]<=s) lo=m; else hi=m; }
+  const seg=(r.cum[hi]-r.cum[lo])||1, t=(s-r.cum[lo])/seg, a=r.pts[lo], b=r.pts[hi];
+  return {lat:a.lat+(b.lat-a.lat)*t, lon:a.lon+(b.lon-a.lon)*t};
+}
+
+// ---------- navigacija ----------
+const nav = {on:false, sim:false, route:null, idx:0, step:0, prog:0, off:0, lastReroute:0, target:0, head:0, arrived:false, simS:0, simTimer:null, stream:null, wake:null, lastP:null};
+function toast(t, ms){ $('toast').textContent=t; clearTimeout(toast.t); if (ms) toast.t=setTimeout(()=>$('toast').textContent='', ms); }
+
+function update(p){
+  const r = nav.route; if (!r || nav.arrived) return;
+  nav.lastP = p;
+  let L = locateIn(r, p, nav.idx-5, nav.idx+400);
+  if (L.d > 60) L = locateIn(r, p, 0, r.pts.length-1);
+  nav.idx = L.i; nav.prog = Math.max(nav.sim ? 0 : nav.prog-30, L.along);
+  const foot = S.mode==='foot';
+
+  if (!nav.sim){
+    const tol = foot ? 30 : 45;
+    if (L.d > tol && (p.acc||0) < 40) nav.off++; else nav.off = 0;
+    if (nav.off >= 3) reroute(p);
+    if ((p.acc||0) > 60) toast('Slab GPS signal…'); else if ($('toast').textContent==='Slab GPS signal…') toast('');
+  }
+
+  while (nav.step < r.steps.length-1 && r.steps[nav.step].along < nav.prog - 8) nav.step++;
+  const st = r.steps[nav.step], remain = r.len - nav.prog;
+  const dTo = st ? Math.max(0, st.along - nav.prog) : remain;
+
+  if (remain < (foot ? 12 : 25)){ arrive(); return; }
+
+  $('bIcon').innerHTML = iconSvg(st);
+  $('bDist').textContent = fmtDist(dTo);
+  $('bText').textContent = st ? cap(stepText(st)) + (st.name && st.kind!=='arrive' ? ' — ' + st.name : '') : '';
+  $('remain').textContent = fmtDist(remain);
+  const min = Math.max(1, Math.round(r.dur * (remain / r.len) / 60));
+  $('eta').textContent = (min>=60 ? Math.floor(min/60)+' h '+(min%60)+' min' : min+' min') + ' do cilja';
+  $('speed').innerHTML = Math.round((p.speed||0)*3.6) + '<small>km/h</small>';
+
+  if (st){
+    const kmh = (p.speed||0)*3.6;
+    const marks = foot ? [60, 15] : (kmh > 70 ? [1000, 400, 120] : [400, 150, 50]);
+    let k = -1; for (let i=0;i<marks.length;i++) if (dTo <= marks[i]) k = i;
+    if (k >= 0 && !st.said[k]){
+      for (let j=0;j<=k;j++) st.said[j] = true;
+      const last = k===marks.length-1, txt = stepText(st);
+      speak(last || dTo<25 ? cap(txt)+'.' : `Za ${sayDist(dTo)} ${txt}.`);
+    }
+  }
+  const look = foot ? 20 : 35 + Math.min(60, (p.speed||0)*2.5);
+  const base = pointAt(r, nav.prog);
+  nav.target = brg(L.d < 25 ? base : p, pointAt(r, nav.prog + look));
+}
+function arrive(){
+  nav.arrived = true; clearInterval(nav.simTimer);
+  $('bIcon').innerHTML = iconSvg({kind:'arrive'}); $('bDist').textContent='Stigli ste'; $('bText').textContent = dest ? dest.name : '';
+  $('remain').textContent='0 m'; $('eta').textContent='Na cilju ste'; $('turnHint').textContent='';
+  speak('Stigli ste na cilj.');
+}
+async function reroute(p){
+  if (Date.now() - nav.lastReroute < 12000 || !dest) return;
+  nav.lastReroute = Date.now(); nav.off = 0; toast('Računam novi put…'); speak('Računam novi put.');
+  try { nav.route = await getRoute(p, dest); nav.idx=0; nav.step=0; nav.prog=0; toast('Novi put', 2000); }
+  catch (e) { toast('Novi put nije pronađen', 3000); }
+}
+function heading(){
+  if (nav.sim) return nav.simHead;
+  const sp = (nav.lastP && nav.lastP.speed) || 0;
+  if (gpsHeading!=null && (S.mode!=='foot' ? sp > 1.5 : (sp > 1.5 && compass==null))) return gpsHeading;
+  if (compass!=null) return compass;
+  return gpsHeading ?? 0;
+}
+function frame(){
+  if (!nav.on) return;
+  const h = heading(); nav.head += norm(h - nav.head) * 0.2;
+  let rel = norm(nav.target - nav.head);
+  if (nav.arrived) rel = 0;
+  $('arrow').style.transform = `rotateX(55deg) rotateZ(${rel.toFixed(1)}deg)`;
+  $('turnHint').textContent = (!nav.arrived && Math.abs(rel) > 120) ? 'Okrenite se' : '';
+  requestAnimationFrame(frame);
+}
+async function startCam(){
+  try {
+    nav.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+    $('cam').srcObject = nav.stream; $('nocam').classList.add('hidden');
+  } catch (e) { $('nocam').classList.remove('hidden'); $('nocam').textContent = 'Kamera nije dostupna — dopustite kameru pregledniku.'; }
+}
+async function keepAwake(){ try { if ('wakeLock' in navigator) nav.wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (nav.on && document.visibilityState==='visible') keepAwake(); });
+
+async function begin(sim){
+  $('msg').textContent = '';
+  if (S.mode==='hgv' && !sim){
+    if (!S.key){ $('msg').textContent='Za kamion prvo upišite ključ (pod „Ključ za kamionske puteve“).'; $('keyBox').open=true; return; }
+    if (!S.veh.length){ $('msg').textContent='Prvo dodajte kamion (barem registraciju i visinu).'; return; }
+  }
+  let to = dest;
+  if (!to){ if (!sim){ $('msg').textContent='Prvo odaberite kamo idete.'; return; }
+    to = {name:'Trsat (proba)', lat:45.33236, lon:14.45307}; }
+  speak(sim ? 'Proba počinje.' : 'Krećemo.');
+  startCompass();
+  $('msg').textContent = 'Tražim vašu lokaciju…';
+  let from = await getPos(sim ? 6000 : 20000);
+  if (!from){ if (!sim){ $('msg').textContent='Ne mogu dobiti lokaciju. Uključite GPS i dopustite lokaciju pregledniku.'; return; }
+    from = {lat:45.32713, lon:14.44193}; }
+  if (sim && dist(from,to) > 30000) from = {lat:45.32713, lon:14.44193};
+  $('msg').textContent = 'Računam put…';
+  try { nav.route = await getRoute(from, to); }
+  catch (e) { $('msg').textContent = (e && e.message) || 'Put nije pronađen.'; return; }
+  if (!dest) dest = to;
+  $('msg').textContent = '';
+  Object.assign(nav, {on:true, sim, idx:0, step:0, prog:0, off:0, arrived:false, simS:0, lastReroute:0, simHead:0});
+  $('setup').classList.add('hidden'); $('nav').classList.remove('hidden'); $('demoTag').classList.toggle('hidden', !sim);
+  startCam(); keepAwake(); requestAnimationFrame(frame);
+  if (sim){
+    const v = S.mode==='foot' ? 6/3.6 : 50/3.6;
+    nav.simTimer = setInterval(() => {
+      nav.simS += v*0.25; const r = nav.route;
+      const p = pointAt(r, nav.simS); nav.simHead = brg(p, pointAt(r, nav.simS + 12));
+      update({lat:p.lat, lon:p.lon, speed:v, acc:5});
+    }, 250);
+  } else if (pos) update(pos);
+}
+function stopNav(){
+  nav.on=false; clearInterval(nav.simTimer);
+  if (nav.stream) nav.stream.getTracks().forEach(t=>t.stop()); nav.stream=null;
+  try { nav.wake && nav.wake.release(); } catch (e) {}
+  try { speechSynthesis.cancel(); } catch (e) {}
+  $('nav').classList.add('hidden'); $('setup').classList.remove('hidden'); toast('');
+  if (dest && /\(proba\)/.test(dest.name)) dest = null;
+}
+$('start').onclick = () => begin(false);
+$('demo').onclick = () => begin(true);
+$('stop').onclick = stopNav;
+
+renderMode(); renderFavs(); renderMute(); startGps();
+}
+</script>
+</body>
+</html>
