@@ -608,21 +608,23 @@ function applyView(){
 }
 $('viewBtn').onclick = () => { S.view = S.view==='map' ? 'cam' : 'map'; save(); applyView(); };
 
+function fmtExact(m){ m = Math.round(m/10)*10; const k = Math.floor(m/1000), r = m % 1000; return k ? (k + ' km' + (r ? ' ' + r + ' m' : '')) : r + ' m'; }
 const RCOL = ['#1e88e5','#2e9d48','#f08c00','#8e44ad'];
 let cmap = null;
 function chooseRoute(routes){
   return new Promise(res => {
     if (!window.maplibregl) return res(0);
     $('choose').classList.remove('hidden');
-    $('chBtns').innerHTML = routes.map((r,i) => '<button data-k="' + i + '" style="background:' + RCOL[i] + ';border-color:' + RCOL[i] + '">' + fmtDist(r.len) + ' · ' + Math.max(1, Math.round(r.dur/60)) + ' min' + (i===0 ? ' (najbrži)' : '') + '</button>').join('');
+    $('chBtns').innerHTML = routes.map((r,i) => '<button data-k="' + i + '" style="background:' + RCOL[i] + ';border-color:' + RCOL[i] + '">' + fmtExact(r.len) + ' · ' + Math.max(1, Math.round(r.dur/60)) + ' min' + (i===0 ? ' (najbrži)' : '') + '</button>').join('');
     let x0=180, y0=90, x1=-180, y1=-90;
     routes.forEach(r => r.pts.forEach(p => { x0=Math.min(x0,p.lon); x1=Math.max(x1,p.lon); y0=Math.min(y0,p.lat); y1=Math.max(y1,p.lat); }));
     const draw = () => {
-      for (let i=0;i<4;i++){ if (cmap.getLayer('alt'+i)) cmap.removeLayer('alt'+i); if (cmap.getLayer('altc'+i)) cmap.removeLayer('altc'+i); if (cmap.getSource('alt'+i)) cmap.removeSource('alt'+i); }
+      for (let i=0;i<4;i++){ if (cmap.getLayer('alt'+i)) cmap.removeLayer('alt'+i); if (cmap.getLayer('altc'+i)) cmap.removeLayer('altc'+i); if (cmap.getLayer('altl'+i)) cmap.removeLayer('altl'+i); if (cmap.getSource('alt'+i)) cmap.removeSource('alt'+i); }
       for (let i=routes.length-1;i>=0;i--){
         cmap.addSource('alt'+i, {type:'geojson', data:{type:'Feature', properties:{}, geometry:{type:'LineString', coordinates: routes[i].pts.map(p=>[p.lon,p.lat])}}});
         cmap.addLayer({id:'altc'+i, type:'line', source:'alt'+i, layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':'#ffffff','line-width':11}});
         cmap.addLayer({id:'alt'+i, type:'line', source:'alt'+i, layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':RCOL[i],'line-width':7}});
+        cmap.addLayer({id:'altl'+i, type:'symbol', source:'alt'+i, layout:{'symbol-placement':'line-center','text-field':fmtExact(routes[i].len),'text-font':['Noto Sans Bold'],'text-size':16,'text-allow-overlap':true}, paint:{'text-color':'#ffffff','text-halo-color':RCOL[i],'text-halo-width':4}});
       }
       cmap.fitBounds([[x0,y0],[x1,y1]], {padding:{top:80, bottom:90 + routes.length*66, left:40, right:40}, duration:0});
     };
