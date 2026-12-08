@@ -64,6 +64,9 @@ a{color:#8cc4ff}
 .mapmode #cam,.mapmode #nocam,.mapmode #arrowWrap,.mapmode #turnHint{display:none!important}
 .car{width:46px;height:46px}
 .maplibregl-ctrl-bottom-right,.maplibregl-ctrl-bottom-left{bottom:92px!important}
+#zoomBtns{position:absolute;right:14px;top:42%;display:none;flex-direction:column;gap:12px}
+.mapmode #zoomBtns{display:flex}
+#zoomBtns button{width:58px;height:58px;font-size:32px;font-weight:700;padding:0;background:rgba(12,68,124,.92);border-color:#fff;color:#fff}
 </style>
 </head>
 <body>
@@ -157,6 +160,7 @@ a{color:#8cc4ff}
   </div>
   <div id="demoTag" class="hidden">PROBA</div>
   <button id="viewBtn">Karta</button>
+  <div id="zoomBtns"><button id="zIn" aria-label="Približi">+</button><button id="zOut" aria-label="Udalji">−</button></div>
   <div id="arrowWrap"><svg id="arrow" viewBox="0 0 180 270"><path d="M90 8 L165 108 L118 108 L118 262 L62 262 L62 108 L15 108 Z" fill="rgba(30,136,229,.85)" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg></div>
   <div id="turnHint"></div>
   <div id="toast"></div>
@@ -536,36 +540,47 @@ async function keepAwake(){ try { if ('wakeLock' in navigator) nav.wake = await 
 document.addEventListener('visibilitychange', () => { if (nav.on && document.visibilityState==='visible') keepAwake(); });
 
 // ---------- karta ----------
-let map = null, carMk = null, lastEase = 0;
+let map = null, carMk = null, carEl = null, lastEase = 0, zoomOff = 0, autoZ = 17, userZooming = false;
+const CAR_SVG = '<svg viewBox="0 0 40 64" width="40" height="64"><rect x="5" y="12" width="5" height="11" rx="2" fill="#222"/><rect x="30" y="12" width="5" height="11" rx="2" fill="#222"/><rect x="5" y="42" width="5" height="11" rx="2" fill="#222"/><rect x="30" y="42" width="5" height="11" rx="2" fill="#222"/><rect x="9" y="4" width="22" height="56" rx="9" fill="#1e88e5" stroke="#fff" stroke-width="3"/><rect x="12" y="15" width="16" height="10" rx="3" fill="#bfe0ff"/><rect x="12" y="41" width="16" height="7" rx="3" fill="#bfe0ff"/></svg>';
+const WALK_SVG = '<svg viewBox="0 0 46 46" width="46" height="46"><path d="M23 1 L33 17 L13 17 Z" fill="#1e88e5"/><circle cx="23" cy="27" r="12" fill="#1e88e5" stroke="#fff" stroke-width="4"/></svg>';
 function routeGeo(){ return {type:'Feature', properties:{}, geometry:{type:'LineString', coordinates: nav.route ? nav.route.pts.map(p=>[p.lon,p.lat]) : []}}; }
 function initMap(){
   if (map) { map.resize(); return true; }
   if (!window.maplibregl) { toast('Karta se ne može učitati — provjerite internet.', 3000); return false; }
   const c = nav.lastP || (nav.route && nav.route.pts[0]) || {lat:45.327, lon:14.442};
-  map = new maplibregl.Map({container:'map', style:'https://tiles.openfreemap.org/styles/liberty', center:[c.lon,c.lat], zoom:17, pitch:55, attributionControl:{compact:true}});
+  map = new maplibregl.Map({container:'map', style:'https://tiles.openfreemap.org/styles/liberty', center:[c.lon,c.lat], zoom:17, pitch:45,
+    attributionControl:{compact:true}, dragPan:false, dragRotate:false, touchPitch:false, keyboard:false, doubleClickZoom:false,
+    touchZoomRotate:{around:'center'}, scrollZoom:{around:'center'}});
+  map.touchZoomRotate.disableRotation();
+  map.on('zoomstart', e => { if (e.originalEvent) userZooming = true; });
+  map.on('zoomend', () => { if (userZooming){ userZooming = false; zoomOff = Math.max(-4, Math.min(3, map.getZoom() - autoZ)); } });
   map.on('load', () => {
     map.addSource('route', {type:'geojson', data: routeGeo()});
     map.addLayer({id:'route-casing', type:'line', source:'route', layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':'#ffffff','line-width':14}});
     map.addLayer({id:'route-line', type:'line', source:'route', layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':'#1e88e5','line-width':9}});
   });
-  const el = document.createElement('div'); el.className = 'car';
-  el.innerHTML = '<svg viewBox="0 0 46 46" width="46" height="46"><circle cx="23" cy="23" r="21" fill="#fff"/><path d="M23 7 L35 35 L23 28 L11 35 Z" fill="#1e88e5" stroke="#0c447c" stroke-width="2" stroke-linejoin="round"/></svg>';
-  carMk = new maplibregl.Marker({element:el, rotationAlignment:'map', pitchAlignment:'map'}).setLngLat([c.lon,c.lat]).addTo(map);
+  carEl = document.createElement('div');
+  carMk = new maplibregl.Marker({element:carEl, rotationAlignment:'map', pitchAlignment:'map'}).setLngLat([c.lon,c.lat]).addTo(map);
   return true;
 }
 function setRouteOnMap(){ try { const s = map && map.getSource('route'); if (s) s.setData(routeGeo()); } catch (e) {} }
 function followMap(){
   if (!map || S.view!=='map' || !nav.lastP) return;
   const p = nav.lastP; carMk.setLngLat([p.lon,p.lat]).setRotation(nav.head);
+  if (userZooming) return;
   const now = Date.now(); if (now - lastEase < 500) return; lastEase = now;
-  const kmh = (p.speed||0)*3.6, z = S.mode==='foot' ? 18 : (kmh>80 ? 15.5 : kmh>45 ? 16.5 : 17.2);
-  map.easeTo({center:[p.lon,p.lat], bearing:nav.head, pitch:55, zoom:z, padding:{top:Math.round(map.getContainer().clientHeight*0.45), bottom:0, left:0, right:0}, duration:600, easing:t=>t});
+  const kmh = (p.speed||0)*3.6, foot = S.mode==='foot';
+  autoZ = foot ? 18.5 : (kmh>80 ? 15.8 : kmh>45 ? 16.8 : 17.5);
+  const z = Math.max(12, Math.min(20, autoZ + zoomOff));
+  map.easeTo({center:[p.lon,p.lat], bearing:nav.head, pitch: foot ? 40 : 45, zoom:z, padding:{top:Math.round(map.getContainer().clientHeight*0.5), bottom:0, left:0, right:0}, duration:600, easing:t=>t});
 }
+$('zIn').onclick = () => { zoomOff = Math.min(3, zoomOff + 1); lastEase = 0; followMap(); };
+$('zOut').onclick = () => { zoomOff = Math.max(-4, zoomOff - 1); lastEase = 0; followMap(); };
 function applyView(){
   const m = S.view==='map';
   $('nav').classList.toggle('mapmode', m); $('map').classList.toggle('hidden', !m);
   $('viewBtn').textContent = m ? 'Kamera' : 'Karta';
-  if (m){ if (nav.stream){ nav.stream.getTracks().forEach(t=>t.stop()); nav.stream=null; } if (initMap()) setRouteOnMap(); }
+  if (m){ if (nav.stream){ nav.stream.getTracks().forEach(t=>t.stop()); nav.stream=null; } if (initMap()){ setRouteOnMap(); carEl.innerHTML = S.mode==='foot' ? WALK_SVG : CAR_SVG; lastEase = 0; } }
   else if (nav.on && !nav.stream) startCam();
 }
 $('viewBtn').onclick = () => { S.view = S.view==='map' ? 'cam' : 'map'; save(); applyView(); };
