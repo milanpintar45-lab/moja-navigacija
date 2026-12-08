@@ -130,6 +130,7 @@ a{color:#8cc4ff}
   <button id="demo" class="big sec">Proba (bez vožnje)</button>
   <button id="install" class="big sec hidden">Instaliraj kao aplikaciju</button>
   <p id="msg"></p>
+  <div id="help" class="card hidden"></div>
 
   <div class="card">
     <div class="lbl">Glas</div>
@@ -273,10 +274,27 @@ function startGps(){
     else if (lastPos && dist(lastPos,np)>8) { gpsHeading = brg(lastPos,np); }
     if (!lastPos || dist(lastPos,np)>8) lastPos = np;
     if (!c.speed && pos) { const dt=(np.t-pos.t)/1000; if (dt>0.5) np.speed = dist(pos,np)/dt; }
+    if (locCode){ locCode = 0; $('msg').textContent = ''; $('msg').style.textDecoration = ''; $('help').classList.add('hidden'); }
     pos = np; if (nav.on && !nav.sim) update(pos);
-  }, e => { $('msg').textContent = 'Lokacija nije dostupna: uključite lokaciju (GPS) i dopustite je pregledniku.'; },
+  }, e => locErr(e.code),
   {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
 }
+let locCode = 0;
+function locErr(code){
+  locCode = code;
+  $('msg').textContent = code===1 ? 'Lokacija je blokirana — stisnite ovdje za upute.' : code===2 ? 'Mobitel ne daje lokaciju — stisnite ovdje za upute.' : 'Lokacija se još traži — stisnite ovdje za ponovni pokušaj.';
+  $('msg').style.textDecoration = 'underline'; $('msg').style.cursor = 'pointer';
+}
+function retryGps(){ try { if (watchId!==null) navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; $('msg').textContent = 'Tražim lokaciju…'; $('help').classList.add('hidden'); startGps(); }
+$('msg').onclick = () => {
+  if (!locCode) return;
+  if (locCode===3){ retryGps(); return; }
+  $('help').innerHTML = (locCode===1
+    ? '<b>Lokacija je blokirana za ovu stranicu</b><ol><li>U Braveu stisnite <b>⋮ → Postavke → Postavke web-lokacije → Lokacija</b>.</li><li>Pod „Blokirano“ stisnite <b>milanpintar45-lab.github.io</b> i odaberite <b>Dopusti</b>. Isto napravite i za <b>Kameru</b>.</li><li>Postavke mobitela → Aplikacije → <b>Brave</b> → Dopuštenja → <b>Lokacija</b>: „Dopusti samo tijekom upotrebe“ i uključite „Precizna lokacija“.</li></ol>'
+    : '<b>Mobitel ne daje lokaciju</b><ol><li>Povucite traku s vrha ekrana i uključite <b>Lokacija</b>.</li><li>Ako ste u zgradi, priđite prozoru ili izađite van.</li></ol>')
+    + '<button id="retry" class="big" style="margin-top:8px">Pokušaj ponovno</button>';
+  $('help').classList.remove('hidden'); $('retry').onclick = retryGps;
+};
 function getPos(timeout){
   return new Promise(res => {
     if (pos && Date.now()-pos.t < 15000) return res(pos);
