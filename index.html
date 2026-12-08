@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#0b1d33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Moja navigacija</title>
+<title>Pintar navigacija</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b1d33'/%3E%3Cpath d='M50 12 L80 55 L60 55 L60 88 L40 88 L40 55 L20 55Z' fill='%231e88e5' stroke='white' stroke-width='4'/%3E%3C/svg%3E">
@@ -57,12 +59,16 @@ a{color:#8cc4ff}
 #toast{position:absolute;left:50%;top:120px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:8px 14px;border-radius:12px;font-size:16px;white-space:nowrap}
 #toast:empty{display:none}
 #demoTag{position:absolute;right:14px;top:128px;background:#e24b4a;padding:4px 10px;border-radius:10px;font-size:14px}
+#map{position:absolute;inset:0}
+#viewBtn{position:absolute;left:14px;top:128px;min-height:44px;background:rgba(12,68,124,.92);border-color:#fff;color:#fff;font-weight:700}
+.mapmode #cam,.mapmode #nocam,.mapmode #arrowWrap,.mapmode #turnHint{display:none!important}
+.car{width:46px;height:46px}
 </style>
 </head>
 <body>
 
 <section id="setup">
-  <h1>Moja navigacija</h1>
+  <h1>Pintar navigacija</h1>
 
   <div class="card">
     <div class="lbl">Kako idete?</div>
@@ -139,12 +145,14 @@ a{color:#8cc4ff}
 
 <section id="nav" class="hidden">
   <video id="cam" autoplay playsinline muted></video>
+  <div id="map" class="hidden"></div>
   <div id="nocam" class="hidden">Kamera nije dostupna</div>
   <div id="banner">
     <div id="bIcon"></div>
     <div><div id="bDist"></div><div id="bText"></div></div>
   </div>
   <div id="demoTag" class="hidden">PROBA</div>
+  <button id="viewBtn">Karta</button>
   <div id="arrowWrap"><svg id="arrow" viewBox="0 0 180 270"><path d="M90 8 L165 108 L118 108 L118 262 L62 262 L62 108 L15 108 Z" fill="rgba(30,136,229,.85)" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg></div>
   <div id="turnHint"></div>
   <div id="toast"></div>
@@ -158,7 +166,7 @@ a{color:#8cc4ff}
 <script>
 {
 const $ = id => document.getElementById(id);
-const DEF = {mode:'car', favs:[], veh:[], vehSel:0, key:'', voice:'', mute:false};
+const DEF = {mode:'car', favs:[], veh:[], vehSel:0, key:'', voice:'', mute:false, view:'cam'};
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('mojaNav1') || '{}')); } catch (e) { S = Object.assign({}, DEF); }
 function save(){ try { localStorage.setItem('mojaNav1', JSON.stringify(S)); } catch (e) {} }
@@ -428,7 +436,7 @@ function arrive(){
 async function reroute(p){
   if (Date.now() - nav.lastReroute < 12000 || !dest) return;
   nav.lastReroute = Date.now(); nav.off = 0; toast('Računam novi put…'); speak('Računam novi put.');
-  try { nav.route = await getRoute(p, dest); nav.idx=0; nav.step=0; nav.prog=0; toast('Novi put', 2000); }
+  try { nav.route = await getRoute(p, dest); setRouteOnMap(); nav.idx=0; nav.step=0; nav.prog=0; toast('Novi put', 2000); }
   catch (e) { toast('Novi put nije pronađen', 3000); }
 }
 function heading(){
@@ -445,6 +453,7 @@ function frame(){
   if (nav.arrived) rel = 0;
   $('arrow').style.transform = `rotateX(55deg) rotateZ(${rel.toFixed(1)}deg)`;
   $('turnHint').textContent = (!nav.arrived && Math.abs(rel) > 120) ? 'Okrenite se' : '';
+  followMap();
   requestAnimationFrame(frame);
 }
 async function startCam(){
@@ -455,6 +464,41 @@ async function startCam(){
 }
 async function keepAwake(){ try { if ('wakeLock' in navigator) nav.wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (nav.on && document.visibilityState==='visible') keepAwake(); });
+
+// ---------- karta ----------
+let map = null, carMk = null, lastEase = 0;
+function routeGeo(){ return {type:'Feature', properties:{}, geometry:{type:'LineString', coordinates: nav.route ? nav.route.pts.map(p=>[p.lon,p.lat]) : []}}; }
+function initMap(){
+  if (map) { map.resize(); return true; }
+  if (!window.maplibregl) { toast('Karta se ne može učitati — provjerite internet.', 3000); return false; }
+  const c = nav.lastP || (nav.route && nav.route.pts[0]) || {lat:45.327, lon:14.442};
+  map = new maplibregl.Map({container:'map', style:'https://tiles.openfreemap.org/styles/liberty', center:[c.lon,c.lat], zoom:17, pitch:55, attributionControl:{compact:true}});
+  map.on('load', () => {
+    map.addSource('route', {type:'geojson', data: routeGeo()});
+    map.addLayer({id:'route-casing', type:'line', source:'route', layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':'#ffffff','line-width':14}});
+    map.addLayer({id:'route-line', type:'line', source:'route', layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':'#1e88e5','line-width':9}});
+  });
+  const el = document.createElement('div'); el.className = 'car';
+  el.innerHTML = '<svg viewBox="0 0 46 46" width="46" height="46"><circle cx="23" cy="23" r="21" fill="#fff"/><path d="M23 7 L35 35 L23 28 L11 35 Z" fill="#1e88e5" stroke="#0c447c" stroke-width="2" stroke-linejoin="round"/></svg>';
+  carMk = new maplibregl.Marker({element:el, rotationAlignment:'map', pitchAlignment:'map'}).setLngLat([c.lon,c.lat]).addTo(map);
+  return true;
+}
+function setRouteOnMap(){ try { const s = map && map.getSource('route'); if (s) s.setData(routeGeo()); } catch (e) {} }
+function followMap(){
+  if (!map || S.view!=='map' || !nav.lastP) return;
+  const p = nav.lastP; carMk.setLngLat([p.lon,p.lat]).setRotation(nav.head);
+  const now = Date.now(); if (now - lastEase < 500) return; lastEase = now;
+  const kmh = (p.speed||0)*3.6, z = S.mode==='foot' ? 18 : (kmh>80 ? 15.5 : kmh>45 ? 16.5 : 17.2);
+  map.easeTo({center:[p.lon,p.lat], bearing:nav.head, pitch:55, zoom:z, padding:{top:Math.round(map.getContainer().clientHeight*0.45), bottom:0, left:0, right:0}, duration:600, easing:t=>t});
+}
+function applyView(){
+  const m = S.view==='map';
+  $('nav').classList.toggle('mapmode', m); $('map').classList.toggle('hidden', !m);
+  $('viewBtn').textContent = m ? 'Kamera' : 'Karta';
+  if (m){ if (nav.stream){ nav.stream.getTracks().forEach(t=>t.stop()); nav.stream=null; } if (initMap()) setRouteOnMap(); }
+  else if (nav.on && !nav.stream) startCam();
+}
+$('viewBtn').onclick = () => { S.view = S.view==='map' ? 'cam' : 'map'; save(); applyView(); };
 
 async function begin(sim){
   $('msg').textContent = '';
@@ -479,7 +523,7 @@ async function begin(sim){
   $('msg').textContent = '';
   Object.assign(nav, {on:true, sim, idx:0, step:0, prog:0, off:0, arrived:false, simS:0, lastReroute:0, simHead:0});
   $('setup').classList.add('hidden'); $('nav').classList.remove('hidden'); $('demoTag').classList.toggle('hidden', !sim);
-  startCam(); keepAwake(); requestAnimationFrame(frame);
+  applyView(); keepAwake(); requestAnimationFrame(frame);
   if (sim){
     const v = S.mode==='foot' ? 6/3.6 : 50/3.6;
     nav.simTimer = setInterval(() => {
