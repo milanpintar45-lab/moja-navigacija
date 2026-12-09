@@ -491,7 +491,13 @@ const nav = {on:false, sim:false, route:null, idx:0, step:0, prog:0, off:0, last
 function toast(t, ms){ $('toast').textContent=t; clearTimeout(toast.t); if (ms) toast.t=setTimeout(()=>$('toast').textContent='', ms); }
 
 function update(p){
-  const r = nav.route; if (!r || nav.arrived) return;
+  const r = nav.route; if (!r) return;
+  const endPt = r.pts[r.pts.length-1];
+  if (nav.arrived){
+    // otišao od cilja -> vrati ga natrag najkraćim putem
+    if (!nav.sim && dest && dist(p, endPt) > 120 && (p.acc||0) < 60){ nav.arrived = false; nav.lastReroute = 0; reroute(p); }
+    return;
+  }
   nav.lastP = p;
   let L = locateIn(r, p, nav.idx-5, nav.idx+400);
   if (L.d > 60) L = locateIn(r, p, 0, r.pts.length-1);
@@ -505,6 +511,10 @@ function update(p){
     const tol = foot ? 25 : 30;
     if (L.d > tol && (p.acc||0) < 40) nav.off++; else nav.off = 0;
     if (nav.off >= 2) reroute(p);
+    // prošao cilj ili je u drugoj ulici: zračna udaljenost do cilja veća od preostalog puta
+    const remNow = r.len - nav.prog, endD = dist(p, endPt);
+    if (endD > remNow + 60 && (p.acc||0) < 40) nav.pass = (nav.pass||0) + 1; else nav.pass = 0;
+    if (nav.pass >= 2) reroute(p);
     if ((p.acc||0) > 60) toast('Slab GPS signal…'); else if ($('toast').textContent==='Slab GPS signal…') toast('');
   }
 
@@ -512,7 +522,7 @@ function update(p){
   const st = r.steps[nav.step], remain = r.len - nav.prog;
   const dTo = st ? Math.max(0, st.along - nav.prog) : remain;
 
-  if (remain < (foot ? 12 : 25)){ arrive(); return; }
+  if (remain < (foot ? 12 : 25) && (nav.sim || dist(p, endPt) < (foot ? 30 : 50))){ arrive(); return; }
 
   $('bIcon').innerHTML = iconSvg(st);
   $('bDist').textContent = fmtDist(dTo);
@@ -544,7 +554,7 @@ function arrive(){
 }
 async function reroute(p){
   if (Date.now() - nav.lastReroute < 12000 || !dest) return;
-  nav.lastReroute = Date.now(); nav.off = 0; toast('Računam novi put…'); speak('Računam novi put.');
+  nav.lastReroute = Date.now(); nav.off = 0; nav.pass = 0; nav.arrived = false; toast('Računam novi put…'); speak('Računam novi put.');
   try { nav.route = await getRoute(p, dest); setRouteOnMap(); nav.idx=0; nav.step=0; nav.prog=0; toast('Novi put', 2000); }
   catch (e) { toast('Novi put nije pronađen', 3000); }
 }
