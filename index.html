@@ -596,9 +596,13 @@ function initMap(){
     map.addLayer({id:'route-line', type:'line', source:'route', layout:{'line-join':'round','line-cap':'round'}, paint:{'line-color':'#1e88e5','line-width':9}});
   });
   carEl = document.createElement('div');
+  map.on('zoom', sizeCar);
   carMk = new maplibregl.Marker({element:carEl, rotationAlignment:'map', pitchAlignment:'map'}).setLngLat([c.lon,c.lat]).addTo(map);
   return true;
 }
+function sizeCar(){ if (!map || !carEl) return; const s = carEl.firstElementChild; if (!s) return;
+  const k = Math.max(0.6, Math.min(3, Math.pow(2, map.getZoom() - 17)));
+  s.style.width = (+s.getAttribute('width') * k) + 'px'; s.style.height = (+s.getAttribute('height') * k) + 'px'; }
 function setRouteOnMap(){ try { const s = map && map.getSource('route'); if (s) s.setData(routeGeo()); } catch (e) {} }
 function followMap(){
   if (!map || S.view!=='map' || !nav.lastP) return;
@@ -616,7 +620,7 @@ function applyView(){
   const m = S.view==='map';
   $('nav').classList.toggle('mapmode', m); $('map').classList.toggle('hidden', !m);
   $('viewBtn').textContent = m ? 'Kamera' : 'Karta';
-  if (m){ if (nav.stream){ nav.stream.getTracks().forEach(t=>t.stop()); nav.stream=null; } if (initMap()){ setRouteOnMap(); carEl.innerHTML = S.mode==='foot' ? WALK_SVG : CAR_SVG; lastEase = 0; } }
+  if (m){ if (nav.stream){ nav.stream.getTracks().forEach(t=>t.stop()); nav.stream=null; } if (initMap()){ setRouteOnMap(); carEl.innerHTML = S.mode==='foot' ? WALK_SVG : CAR_SVG; sizeCar(); lastEase = 0; } }
   else if (nav.on && !nav.stream) startCam();
 }
 $('viewBtn').onclick = () => { S.view = S.view==='map' ? 'cam' : 'map'; save(); applyView(); };
