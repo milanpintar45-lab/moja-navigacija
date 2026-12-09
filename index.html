@@ -496,7 +496,9 @@ function update(p){
   let L = locateIn(r, p, nav.idx-5, nav.idx+400);
   if (L.d > 60) L = locateIn(r, p, 0, r.pts.length-1);
   nav.idx = L.i; nav.prog = Math.max(nav.sim ? 0 : nav.prog-30, L.along);
-  nav.disp = L.d < (S.mode==='foot' ? 20 : 40) ? pointAt(r, nav.prog) : p;
+  const rb = brg(pointAt(r, nav.prog), pointAt(r, nav.prog + 15));
+  const sameWay = !((p.speed||0) > 3 && gpsHeading != null && Math.abs(norm(gpsHeading - rb)) > 60);
+  nav.disp = (L.d < (S.mode==='foot' ? 12 : 15) && sameWay) ? pointAt(r, nav.prog) : p;
   const foot = S.mode==='foot';
 
   if (!nav.sim){
