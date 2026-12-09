@@ -502,9 +502,9 @@ function update(p){
   const foot = S.mode==='foot';
 
   if (!nav.sim){
-    const tol = foot ? 30 : 45;
+    const tol = foot ? 25 : 30;
     if (L.d > tol && (p.acc||0) < 40) nav.off++; else nav.off = 0;
-    if (nav.off >= 3) reroute(p);
+    if (nav.off >= 2) reroute(p);
     if ((p.acc||0) > 60) toast('Slab GPS signal…'); else if ($('toast').textContent==='Slab GPS signal…') toast('');
   }
 
